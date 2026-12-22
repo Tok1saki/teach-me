@@ -1,0 +1,41 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate repository structure and rules
+        run: bash scripts/validate.sh
+
+      - name: Test installer into a temporary root
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          bash scripts/install.sh --target-root "$tmp"
+          bash scripts/validate.sh --root "$tmp/teach-me"
+          test -f "$tmp/teach-me/SKILL.md"
+          test -f "$tmp/teach-me/references/teaching-methods.md"
+          test -f "$tmp/teach-me/cases/mage-vl-jetson.md"
+
+      - name: Test reinstall backup behavior
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          bash scripts/install.sh --target-root "$tmp"
+          bash scripts/install.sh --target-root "$tmp"
+          backups="$(find "$tmp" -maxdepth 1 -type d -name 'teach-me.backup.*' | wc -l)"
+          test "$backups" -ge 1
